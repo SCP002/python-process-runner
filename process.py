@@ -3,6 +3,7 @@ import codecs
 import contextlib
 import dataclasses
 import pathlib
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Generator, Mapping
@@ -85,7 +86,7 @@ def start_process(
     Raises:
         subprocess.CalledProcessError: On non-zero exit code if `raise_on_exitcode` is True.
     """
-    command_str = str(command)
+    command_str = _resolve_command(str(command), env)
     args_str = [str(a) for a in args or []]
     cwd_str = None if cwd is None else str(cwd)
 
@@ -127,6 +128,18 @@ def start_process(
     )
 
 
+def _resolve_command(command: str, env: Mapping[str, str] | None) -> str:
+    """
+    Find the command in PATH the way a shell does. Unlike CreateProcess, it also finds
+    scripts like npm.cmd by name with PATHEXT. A command not found there is returned
+    as is, for the process launcher to look up.
+    """
+    path = None
+    if env is not None:
+        path = next((v for k, v in env.items() if k.upper() == "PATH"), None)
+    return shutil.which(command, path=path) or command
+
+
 def _win_pty_start_process(
     command: str,
     args: list[str],
@@ -140,14 +153,12 @@ def _win_pty_start_process(
 ) -> ProcessResult:
     import msvcrt
     import os
-    import shutil
     import signal
     import threading
     import time
 
     import winpty
 
-    command = shutil.which(command) or command
     # PTY.spawn() prepends appname to cmdline itself
     cmdline = " " + subprocess.list2cmdline(args) if args else None
     # Unlike os.get_terminal_size(), it falls back to a default size if stdout is not a terminal
@@ -224,7 +235,6 @@ def _unix_pty_start_process(
     capture_output: bool,
     raise_on_exitcode: bool,
 ) -> ProcessResult:
-    import shutil
 
     import pexpect
     import pexpect.pty_spawn

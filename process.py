@@ -25,6 +25,8 @@ class ProcessResult:
 
 
 class LineBuilder:
+    """Split text fed in chunks into lines ended by LF or CRLF, given without the line break."""
+
     def __init__(self) -> None:
         self._parts: list[str] = []  # The unterminated line, joined only when it ends
 
@@ -34,8 +36,9 @@ class LineBuilder:
             return
         first, *lines, rest = chunk.split("\n")
         self._parts.append(first)
-        yield "".join(self._parts)
-        yield from lines
+        yield "".join(self._parts).removesuffix("\r")
+        for line in lines:
+            yield line.removesuffix("\r")
         self._parts = [rest] if rest else []
 
     def flush(self) -> str:
@@ -69,7 +72,7 @@ def start_process(
         args: A list of arguments for the command.
         cwd: Set current working directory of the process to the given path.
         env: Environment variables of the process, replacing the inherited ones. Inherits current environment if None.
-        on_line_callback: Optional callback function to call for each line of output.
+        on_line_callback: Optional callback function to call for each line of output, without the line break.
         print_stdout: Whether to print output to stdout
         print_stderr: Whether to print output to stderr
         capture_stdout: Whether to store stdout in return value

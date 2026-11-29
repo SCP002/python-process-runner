@@ -5,6 +5,7 @@ description = "Python process runner utility for Windows with pseudoterminal sup
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "ansistrip>=0.3.0",
     "pexpect",
     "pywinpty",
 ]

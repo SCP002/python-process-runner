@@ -1,9 +1,18 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15'",
     "python_full_version < '3.15'",
+]
+
+[[package]]
+name = "ansistrip"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/3d/2075d07cd2a123be64d8ef4bee2205f3b3b0d7083e49499bcdaf53b5aeb9/ansistrip-0.3.0.tar.gz", hash = "sha256:9bba892b11cf30ce57cfef1821cd9e9318ee0c6e8182fbca230bc2834ddef71f", size = 5066, upload-time = "2026-08-15T00:07:39.551Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f5/34/98de7c7e9d31709bf9f36f942b814674f0e068d4c718c7ad08de03864b2c/ansistrip-0.3.0-py3-none-any.whl", hash = "sha256:3a35214c866eedd68d0d464dbb1f21781f4dfd2183220403835769d505f940dd", size = 4074, upload-time = "2026-08-15T00:07:38.359Z" },
 ]
 
 [[package]]
@@ -226,6 +235,7 @@ name = "python-process-runner"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "ansistrip" },
     { name = "pexpect" },
     { name = "pywinpty" },
 ]
@@ -239,6 +249,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "ansistrip", specifier = ">=0.3.0" },
     { name = "pexpect" },
     { name = "pywinpty" },
 ]

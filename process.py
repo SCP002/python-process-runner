@@ -9,6 +9,8 @@ import sys
 from collections.abc import Callable, Generator, Mapping
 from typing import TextIO
 
+import ansistrip
+
 
 @dataclasses.dataclass
 class ProcessResult:
@@ -72,7 +74,8 @@ def start_process(
         args: A list of arguments for the command.
         cwd: Set current working directory of the process to the given path.
         env: Environment variables of the process, replacing the inherited ones. Inherits current environment if None.
-        on_line_callback: Optional callback function to call for each line of output, without the line break.
+        on_line_callback: Optional callback function to call for each line of output, without the line break
+            and terminal escape sequences.
         print_stdout: Whether to print output to stdout
         print_stderr: Whether to print output to stderr
         capture_stdout: Whether to store stdout in return value
@@ -423,9 +426,19 @@ class _OutputHandler:
                 self._combined_chunks.append(text)
         if self._on_line_callback:
             for line in self._line_builder.feed(text):
-                self._on_line_callback(line)
+                self._pass_line(line)
 
     def close(self) -> None:
         """Pass the last unterminated line, if any, to the callback."""
         if self._on_line_callback and (line := self._line_builder.flush()):
-            self._on_line_callback(line)
+            self._pass_line(line)
+
+    def _pass_line(self, line: str) -> None:
+        """
+        Pass the line to the callback without terminal escape sequences (colors, cursor moves, window title).
+        Skip the line if it had nothing else: a pseudo-terminal writes such lines of its own.
+        """
+        assert self._on_line_callback is not None
+        text = ansistrip.ansi_strip(line)
+        if text or not line:
+            self._on_line_callback(text)

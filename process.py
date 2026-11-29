@@ -26,19 +26,22 @@ class ProcessResult:
 
 class LineBuilder:
     def __init__(self) -> None:
-        self.buffer = ""
+        self._parts: list[str] = []  # The unterminated line, joined only when it ends
 
     def feed(self, chunk: str) -> Generator[str]:
-        self.buffer += chunk
-        while "\n" in self.buffer:
-            index = self.buffer.index("\n")
-            line = self.buffer[:index]
-            self.buffer = self.buffer[index + 1 :]
-            yield line
+        if "\n" not in chunk:
+            self._parts.append(chunk)
+            return
+        first, *lines, rest = chunk.split("\n")
+        self._parts.append(first)
+        yield "".join(self._parts)
+        yield from lines
+        self._parts = [rest] if rest else []
 
     def flush(self) -> str:
         """Return the remaining unterminated line and clear the buffer."""
-        line, self.buffer = self.buffer, ""
+        line = "".join(self._parts)
+        self._parts = []
         return line
 
 

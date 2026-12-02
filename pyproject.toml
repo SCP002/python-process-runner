@@ -3,19 +3,33 @@ name = "python-process-runner"
 version = "0.1.0"
 description = "Python process runner utility for Windows with pseudoterminal support"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
     "ansistrip>=0.3.0",
-    "pexpect",
-    "pywinpty",
+    "pexpect>=4.9.0",
+    "pywinpty>=3.1.2",
 ]
 
 [dependency-groups]
 dev = [
-    "mypy",
-    "ruff",
-    "types-pexpect",
+    "mypy>=2.4.1",
+    "ruff>=0.17.6",
+    "types-pexpect>=4.9.0.20261122",
 ]
 
 [tool.mypy]
+show_error_codes = true
 follow_untyped_imports = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+warn_unreachable = true
+explicit_package_bases = true
+
+[tool.ruff]
+line-length = 120

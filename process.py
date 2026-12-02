@@ -50,6 +50,60 @@ class LineBuilder:
         return line
 
 
+class _OutputHandler:
+    """Print, capture and split into lines the decoded output of a single stream."""
+
+    def __init__(
+        self,
+        out: TextIO,
+        *,
+        print_output: bool,
+        capture_output: bool,
+        on_line_callback: Callable[[str], None] | None,
+        combined_chunks: list[str] | None = None,
+    ) -> None:
+        self._out = out
+        self._print_output = print_output
+        self._capture_output = capture_output
+        self._on_line_callback = on_line_callback
+        self._combined_chunks = combined_chunks
+        self._line_builder = LineBuilder()
+        self._chunks: list[str] = []
+
+    @property
+    def output(self) -> str:
+        return "".join(self._chunks)
+
+    def feed(self, text: str) -> None:
+        if not text:
+            return
+        if self._print_output:
+            self._out.write(text)
+            self._out.flush()
+        if self._capture_output:
+            self._chunks.append(text)
+            if self._combined_chunks is not None:
+                self._combined_chunks.append(text)
+        if self._on_line_callback:
+            for line in self._line_builder.feed(text):
+                self._pass_line(line)
+
+    def close(self) -> None:
+        """Pass the last unterminated line, if any, to the callback."""
+        if self._on_line_callback and (line := self._line_builder.flush()):
+            self._pass_line(line)
+
+    def _pass_line(self, line: str) -> None:
+        """
+        Pass the line to the callback without terminal escape sequences (colors, cursor moves, window title).
+        Skip the line if it had nothing else: a pseudo-terminal writes such lines of its own.
+        """
+        assert self._on_line_callback is not None
+        text = ansistrip.ansi_strip(line)
+        if text or not line:
+            self._on_line_callback(text)
+
+
 def start_process(
     command: str | pathlib.Path,
     args: list[str | pathlib.Path] | None = None,
@@ -139,13 +193,10 @@ def start_process(
 
 def _resolve_command(command: str, env: Mapping[str, str] | None) -> str:
     """
-    Find the command in PATH the way a shell does. Unlike CreateProcess, it also finds
-    scripts like npm.cmd by name with PATHEXT. A command not found there is returned
-    as is, for the process launcher to look up.
+    Find the command in PATH the way a shell does. Unlike CreateProcess, it also finds scripts like npm.cmd by name
+    with PATHEXT. A command not found there is returned as is, for the process launcher to look up.
     """
-    path = None
-    if env is not None:
-        path = next((v for k, v in env.items() if k.upper() == "PATH"), None)
+    path = None if env is None else next((value for key, value in env.items() if key.upper() == "PATH"), None)
     return shutil.which(command, path=path) or command
 
 
@@ -184,7 +235,7 @@ def _win_pty_start_process(
                     ch = msvcrt.getwch()
                     try:
                         pty.write(ch)
-                    except (BrokenPipeError, OSError):
+                    except BrokenPipeError, OSError:
                         break
                 else:
                     time.sleep(0.1)
@@ -388,57 +439,3 @@ def _start_subprocess(
     if raise_on_exitcode and exit_code != 0:
         raise subprocess.CalledProcessError(exit_code, [command] + args, output="", stderr="")
     return ProcessResult(exit_code, "", "", "")
-
-
-class _OutputHandler:
-    """Print, capture and split into lines the decoded output of a single stream."""
-
-    def __init__(
-        self,
-        out: TextIO,
-        *,
-        print_output: bool,
-        capture_output: bool,
-        on_line_callback: Callable[[str], None] | None,
-        combined_chunks: list[str] | None = None,
-    ) -> None:
-        self._out = out
-        self._print_output = print_output
-        self._capture_output = capture_output
-        self._on_line_callback = on_line_callback
-        self._combined_chunks = combined_chunks
-        self._line_builder = LineBuilder()
-        self._chunks: list[str] = []
-
-    @property
-    def output(self) -> str:
-        return "".join(self._chunks)
-
-    def feed(self, text: str) -> None:
-        if not text:
-            return
-        if self._print_output:
-            self._out.write(text)
-            self._out.flush()
-        if self._capture_output:
-            self._chunks.append(text)
-            if self._combined_chunks is not None:
-                self._combined_chunks.append(text)
-        if self._on_line_callback:
-            for line in self._line_builder.feed(text):
-                self._pass_line(line)
-
-    def close(self) -> None:
-        """Pass the last unterminated line, if any, to the callback."""
-        if self._on_line_callback and (line := self._line_builder.flush()):
-            self._pass_line(line)
-
-    def _pass_line(self, line: str) -> None:
-        """
-        Pass the line to the callback without terminal escape sequences (colors, cursor moves, window title).
-        Skip the line if it had nothing else: a pseudo-terminal writes such lines of its own.
-        """
-        assert self._on_line_callback is not None
-        text = ansistrip.ansi_strip(line)
-        if text or not line:
-            self._on_line_callback(text)
